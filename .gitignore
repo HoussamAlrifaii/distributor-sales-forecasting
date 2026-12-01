@@ -1,0 +1,9 @@
+# Data and local artifacts never go into git
+data/
+mlruns/
+.env
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
