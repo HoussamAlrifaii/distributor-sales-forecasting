@@ -111,6 +111,14 @@ def test_csv_zip_to_parquet_keeps_needed_columns_with_fixed_types(tmp_path):
     assert schema["ordered_on"] == "DATE"
 
 
+def test_html_instead_of_zip_gives_clear_error(tmp_path):
+    fake = tmp_path / "sales_2018.zip"
+    fake.write_text("<html>Access denied by proxy</html>")
+    with pytest.raises(RuntimeError, match="not a zip file"):
+        ingest.check_is_zip(fake, "text/html")
+    assert not fake.exists()  # the bad file is removed so the next run retries
+
+
 # ---------- SQL tables ----------
 
 def test_exact_duplicates_are_removed(clean_db):

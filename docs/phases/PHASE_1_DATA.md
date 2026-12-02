@@ -109,10 +109,10 @@ Data facts that shape the next phases:
 
 ## Tests
 
-14 pytest tests in `tests/test_phase1.py`. They use a few hand-made rows that
+15 pytest tests in `tests/test_phase1.py`. They use a few hand-made rows that
 reproduce each real problem above (duplicates, both invoice formats, a reused
 invoice number, renamed categories, a return). They also cover the complete-month
-rule, the re-download rule, the Parquet conversion, and every quality check
+rule, the re-download rule, the Parquet conversion, a clear error when the server returns a web page instead of a zip, and every quality check
 failing on bad data. No internet or real data is needed.
 
 ## Limits

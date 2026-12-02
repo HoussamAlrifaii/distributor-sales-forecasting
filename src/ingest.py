@@ -46,9 +46,29 @@ def download_file(url, target):
     """Stream to disk: a yearly file is ~500 MB, too big to hold in memory."""
     with requests.get(url, stream=True, timeout=600) as response:
         response.raise_for_status()
+        content_type = response.headers.get("Content-Type", "unknown")
         with open(target, "wb") as f:
             for chunk in response.iter_content(chunk_size=1024 * 1024):
                 f.write(chunk)
+    check_is_zip(target, content_type)
+
+
+def check_is_zip(path, content_type):
+    """Fail with a clear message if the server sent a web page instead of the data.
+
+    A firewall, company proxy or bot check can answer with HTML and status 200,
+    which would otherwise only show up later as a confusing "not a zip file" error.
+    """
+    if zipfile.is_zipfile(path):
+        return
+    with open(path, "rb") as f:
+        start = f.read(300).decode("utf-8", errors="replace")
+    size = path.stat().st_size
+    path.unlink()
+    raise RuntimeError(
+        f"Download is not a zip file ({size:,} bytes, Content-Type: {content_type}).\n"
+        f"The network probably returned a web page instead of the data. First bytes:\n{start}"
+    )
 
 
 def csv_zip_to_parquet(zip_path, parquet_file):
