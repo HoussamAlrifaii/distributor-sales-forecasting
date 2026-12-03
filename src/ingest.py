@@ -47,9 +47,14 @@ def download_file(url, target):
     with requests.get(url, stream=True, timeout=600) as response:
         response.raise_for_status()
         content_type = response.headers.get("Content-Type", "unknown")
+        downloaded_mb = 0
         with open(target, "wb") as f:
             for chunk in response.iter_content(chunk_size=1024 * 1024):
                 f.write(chunk)
+                downloaded_mb += len(chunk) / 1024 / 1024
+                # Show progress so a slow connection does not look frozen.
+                print(f"\r  {downloaded_mb:,.0f} MB downloaded", end="", flush=True)
+        print()
     check_is_zip(target, content_type)
 
 
