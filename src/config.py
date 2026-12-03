@@ -28,6 +28,9 @@ DATASET_IDS = {
     2026: 1263,
 }
 
+# A cut-off download cannot be resumed (the server does not support it), so it is retried from zero.
+DOWNLOAD_ATTEMPTS = 3
+
 # A month counts as complete only if its last order date is this close to
 # the month end. A half-published month would look like a sales crash.
 COMPLETE_MONTH_MAX_GAP_DAYS = 3

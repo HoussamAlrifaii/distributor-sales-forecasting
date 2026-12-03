@@ -114,9 +114,32 @@ def test_csv_zip_to_parquet_keeps_needed_columns_with_fixed_types(tmp_path):
 def test_html_instead_of_zip_gives_clear_error(tmp_path):
     fake = tmp_path / "sales_2018.zip"
     fake.write_text("<html>Access denied by proxy</html>")
-    with pytest.raises(RuntimeError, match="not a zip file"):
+    with pytest.raises(RuntimeError, match="web page"):
         ingest.check_is_zip(fake, "text/html")
     assert not fake.exists()  # the bad file is removed so the next run retries
+
+
+def test_cut_off_zip_is_reported_as_incomplete(tmp_path):
+    full = tmp_path / "full.zip"
+    with zipfile.ZipFile(full, "w") as z:
+        z.writestr("part_0001.csv", "a,b\n" * 10_000)
+    cut = tmp_path / "cut.zip"
+    cut.write_bytes(full.read_bytes()[:500])  # same start ("PK"), missing the end
+    with pytest.raises(RuntimeError, match="Download incomplete"):
+        ingest.check_is_zip(cut, "application/zip")
+
+
+def test_download_is_retried_after_a_failure(tmp_path, monkeypatch):
+    calls = []
+
+    def flaky_download(url, target):
+        calls.append(url)
+        if len(calls) < 3:
+            raise RuntimeError("Download incomplete")
+
+    monkeypatch.setattr(ingest, "download_file", flaky_download)
+    ingest.download_with_retries("http://example", tmp_path / "x.zip", attempts=3)
+    assert len(calls) == 3  # two failures, then success
 
 
 # ---------- SQL tables ----------

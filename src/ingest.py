@@ -59,21 +59,38 @@ def download_file(url, target):
 
 
 def check_is_zip(path, content_type):
-    """Fail with a clear message if the server sent a web page instead of the data.
+    """Fail with a clear message if the download is not a complete zip file.
 
-    A firewall, company proxy or bot check can answer with HTML and status 200,
-    which would otherwise only show up later as a confusing "not a zip file" error.
+    Two things can go wrong without any HTTP error:
+    - a firewall or company proxy answers with a web page instead of the data;
+    - the connection is closed early, leaving a cut-off zip (it starts with "PK"
+      but cannot be opened).
     """
     if zipfile.is_zipfile(path):
         return
     with open(path, "rb") as f:
-        start = f.read(300).decode("utf-8", errors="replace")
-    size = path.stat().st_size
+        start = f.read(300)
+    size_mb = path.stat().st_size / 1024 / 1024
     path.unlink()
+    if start.startswith(b"PK"):
+        raise RuntimeError(f"Download incomplete: the connection ended after {size_mb:,.0f} MB.")
     raise RuntimeError(
-        f"Download is not a zip file ({size:,} bytes, Content-Type: {content_type}).\n"
-        f"The network probably returned a web page instead of the data. First bytes:\n{start}"
+        f"Download is not a zip file ({size_mb:,.1f} MB, Content-Type: {content_type}). "
+        f"The network probably returned a web page instead of the data. First bytes:\n"
+        + start.decode("utf-8", errors="replace")
     )
+
+
+def download_with_retries(url, target, attempts=config.DOWNLOAD_ATTEMPTS):
+    """The server cannot resume a download, so a failed attempt restarts from zero."""
+    for attempt in range(1, attempts + 1):
+        try:
+            download_file(url, target)
+            return
+        except (requests.RequestException, RuntimeError) as error:
+            print(f"  attempt {attempt}/{attempts} failed: {error}", flush=True)
+            if attempt == attempts:
+                raise
 
 
 def csv_zip_to_parquet(zip_path, parquet_file):
@@ -109,7 +126,7 @@ def download_year(year, manifest):
     zip_path = config.RAW_DIR / f"sales_{year}.zip"
 
     print(f"{year}: downloading ...", flush=True)
-    download_file(url, zip_path)
+    download_with_retries(url, zip_path)
     rows = csv_zip_to_parquet(zip_path, parquet_path(year))
 
     manifest[str(year)] = {
